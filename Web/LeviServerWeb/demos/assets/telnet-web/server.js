@@ -1,4 +1,3 @@
-
 const http = require('http');
 const net = require('net');
 const path = require('path');
@@ -25,7 +24,7 @@ wss.on('connection', (ws) => {
   // Telnet -> Browser
   tcpSocket.on('data', (chunk) => {
     if (ws.readyState === ws.OPEN) {
-      ws.send(chunk); // send raw bytes as a binary WebSocket frame
+      ws.send(chunk);
     }
   });
 
