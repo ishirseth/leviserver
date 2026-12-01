@@ -1,10 +1,11 @@
+
 const http = require('http');
 const net = require('net');
 const path = require('path');
 const express = require('express');
 const { WebSocketServer } = require('./node_modules/ws');
 
-const TELNET_HOST = '127.0.0.1';
+const TELNET_HOST = 'localhost';
 const TELNET_PORT = 1437;
 // -----------------------------------
 
@@ -24,7 +25,7 @@ wss.on('connection', (ws) => {
   // Telnet -> Browser
   tcpSocket.on('data', (chunk) => {
     if (ws.readyState === ws.OPEN) {
-      ws.send(chunk);
+      ws.send(chunk); // send raw bytes as a binary WebSocket frame
     }
   });
 
