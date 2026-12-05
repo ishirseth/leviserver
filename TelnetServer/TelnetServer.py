@@ -10,7 +10,7 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 ASCII_BIN = os.path.join(SCRIPT_DIR, "asm", "ascii")
 
 HOST = "0.0.0.0"
-PORT = 1437
+PORT = 2323
 clients = []
 
 jsonpath = "saveddata.json"
