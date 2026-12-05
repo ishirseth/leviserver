@@ -6,7 +6,7 @@ const express = require('express');
 const { WebSocketServer } = require('./node_modules/ws');
 
 const TELNET_HOST = 'localhost';
-const TELNET_PORT = 23;
+const TELNET_PORT = 2323;
 // -----------------------------------
 
 const app = express();
