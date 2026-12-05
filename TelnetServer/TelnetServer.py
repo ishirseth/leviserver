@@ -14,7 +14,7 @@ PORT = 2323
 clients = []
 
 jsonpath = "saveddata.json"
-with open(jsonpath, "r") as f: # reload saved data from json to get any updates since last load
+with open(jsonpath, "r") as f:
     saveddata = json.load(f)
 
 userdata = {}
@@ -24,6 +24,40 @@ movey = 5
 
 lock = threading.Lock()
 
+IAC = 255
+SB = 250
+SE = 240
+WILL, WONT, DO, DONT = 251, 252, 253, 254
+
+
+def recv_telnet_char(conn):
+    while True:
+        data = conn.recv(1)
+        if not data:
+            return None
+        b = data[0]
+        if b != IAC:
+            return data.decode(errors="ignore")
+
+        cmd_data = conn.recv(1)
+        if not cmd_data:
+            return None
+        cmd = cmd_data[0]
+
+        if cmd == IAC:
+            return bytes([IAC]).decode(errors="ignore")
+        elif cmd in (WILL, WONT, DO, DONT):
+            conn.recv(1)
+        elif cmd == SB:
+            prev = None
+            while True:
+                sub = conn.recv(1)
+                if not sub:
+                    return None
+                curr = sub[0]
+                if prev == IAC and curr == SE:
+                    break
+                prev = curr
 
 
 def is_logged_in(username):
@@ -32,6 +66,7 @@ def is_logged_in(username):
             return True
     return False
 
+
 def find_port_by_username(username):
     for port, data in userdata.items():
         if data.get("username") == username:
@@ -39,14 +74,13 @@ def find_port_by_username(username):
     return None
 
 
-# Command functions
-
 def cmd_exit(conn, addr, argument):
     if argument:
         return b"~Unwanted argument\r\n"
     else:
         conn.sendall(b"~Goodbye!\r\n")
-        return None  # signals to break
+        return None
+
 
 def cmd_login(addr, argument):
     global saveddata
@@ -60,17 +94,18 @@ def cmd_login(addr, argument):
             userdata[addr[1]]['save'] = True
             return f"~Account created and logged in under: {argument}\r\n".encode()
         else:
-            userdata[addr[1]] = saveddata[argument]
+            with open(jsonpath, "r") as f:
+                saveddata = json.load(f)
+
+            userdata[addr[1]] = json.loads(json.dumps(saveddata[argument]))
             userdata[addr[1]]['username'] = argument
             userdata[addr[1]]['save'] = True
-
-            with open(jsonpath, "r") as f: # reload saved data from json to get any updates since last load
-                saveddata = json.load(f)
 
             return f"~Welcome back, {argument}!\r\n".encode()
     else:
         return b"~Missing username\r\n"
-    
+
+
 def cmd_logout(addr, argument):
     if not argument:
         if userdata[addr[1]]['save'] == True:
@@ -82,10 +117,12 @@ def cmd_logout(addr, argument):
     else:
         return b"~Unwanted argument\r\n"
 
+
 def cmd_levi(argument):
     if argument:
         return b"~Unwanted argument\r\n"
     return b"~Yay, Levi!\r\n"
+
 
 def cmd_ascii(argument):
     if argument:
@@ -99,33 +136,36 @@ def cmd_ascii(argument):
     else:
         return b"~Missing argument\r\n"
 
+
 def cmd_help(argument):
     if argument:
         return b"~Unwanted argument\r\n"
     return b"~Commands: help, levi, ascii <char>, metar <icao>, login <username>, logout, add <num>, clradd, echo <msg>, who, whoami, message <user> <msg>, inbox, clrinbox, prime <num>, note <msg>, clrnote <num>, notes, move, exit\r\n"
+
 
 def cmd_echo(argument, echo):
     if not argument or not echo:
         return b"~Missing argument\r\n"
     return f"~{echo}\r\n".encode()
 
+
 def cmd_message(addr, argument, message):
     if not argument:
-        return b"~Missing user\r\n" 
+        return b"~Missing user\r\n"
     if not message:
         return b"~Missing message\r\n"
-    
+
     sender = userdata[addr[1]]["username"] if userdata[addr[1]]["save"] else str(addr[1])
     target_port = find_port_by_username(argument)
 
     if argument in saveddata:
-            if userdata[addr[1]]["save"] == True:
-                saveddata[argument]["messages"].append(f"From {sender}: {message}")
-            elif userdata[addr[1]]["save"] == False:
-                saveddata[argument]["messages"].append(f"From {addr[1]}: {message}")
-            with open(jsonpath, "w") as f: #save data to json
-                json.dump(saveddata, f)
-            return f"~Message sent to {argument}\r\n".encode()
+        if userdata[addr[1]]["save"] == True:
+            saveddata[argument]["messages"].append(f"From {sender}: {message}")
+        elif userdata[addr[1]]["save"] == False:
+            saveddata[argument]["messages"].append(f"From {addr[1]}: {message}")
+        with open(jsonpath, "w") as f:
+            json.dump(saveddata, f)
+        return f"~Message sent to {argument}\r\n".encode()
     elif target_port is None:
         return b"~User not found\r\n"
 
@@ -135,20 +175,22 @@ def cmd_inbox(addr, argument):
         return b"~Unwanted argument\r\n"
     if not userdata[addr[1]]["save"]:
         return b"~You must be logged in to view your inbox\r\n"
-    
+
     messages = userdata[addr[1]]["messages"]
     if not messages:
         return b"~No messages\r\n"
     else:
         response = ("~Inbox:\r\n" + "".join(f"~  {i+1}. {msg}\r\n" for i, msg in enumerate(messages)))
         return response.encode()
-        
+
+
 def cmd_clrinbox(addr, argument):
     if argument:
         return b"~Unwanted argument\r\n"
     else:
-        userdata[addr[1]]["messages"] = [] # clear messages
+        userdata[addr[1]]["messages"] = []
         return b"~Inbox cleared\r\n"
+
 
 def cmd_whoami(addr, argument):
     if argument:
@@ -163,6 +205,7 @@ def cmd_who(argument):
     if argument:
         return b"~Unwanted argument\r\n"
     return f"~{len(clients)} client/s connected\r\n".encode()
+
 
 def cmd_prime(argument):
     if not argument:
@@ -179,6 +222,7 @@ def cmd_prime(argument):
             return b"~Not prime\r\n"
     return b"~Prime\r\n"
 
+
 def cmd_add(addr, argument):
     if not argument:
         return b"~Missing argument\r\n"
@@ -188,11 +232,13 @@ def cmd_add(addr, argument):
     else:
         return b"~Argument is not a number\r\n"
 
+
 def cmd_clradd(addr, argument):
     if argument:
         return b"~Unwanted argument\r\n"
     userdata[addr[1]]["addnum"] = 0
     return b"~Cleared\r\n"
+
 
 def cmd_note(addr, note):
     if not note:
@@ -201,6 +247,7 @@ def cmd_note(addr, note):
         userdata[addr[1]]["notes"].append(note)
         return b"~Note saved\r\n"
 
+
 def cmd_notes(addr, argument):
     if argument:
         return b"~Unwanted argument\r\n"
@@ -208,7 +255,8 @@ def cmd_notes(addr, argument):
         return b"~No notes\r\n"
     else:
         return ("~Notes:\r\n" + "".join(f"~  {i+1}. {note}\r\n" for i, note in enumerate(userdata[addr[1]]["notes"]))).encode()
-    
+
+
 def cmd_clrnote(addr, argument):
     if not argument:
         return b"~Missing argument\r\n"
@@ -220,24 +268,24 @@ def cmd_clrnote(addr, argument):
         del userdata[addr[1]]["notes"][int(argument) - 1]
         return f"~Note {argument} cleared\r\n".encode()
 
+
 def cmd_move(conn, addr):
     x = userdata[addr[1]]["move"]["x"]
     y = userdata[addr[1]]["move"]["y"]
     rows = []
     for i in range(movey):
-        rows.append((10 ** movex - 1) // 9) # start with all 1s for each row
+        rows.append((10 ** movex - 1) // 9)
 
-    multiplier = 10 ** x 
+    multiplier = 10 ** x
     ones = (10 ** x - 1) // 9
     rows[y] = ((rows[y] - 1) * multiplier) + ones - (ones * (10 ** movex))
 
+    conn.sendall(b"\x1b[2J\x1b[H")
+    conn.sendall(f"~Position: ({x}, {y}) - Use WASD and enter to move and q to quit\r\n".encode())
 
-    conn.sendall(b"\x1b[2J\x1b[H") # clear screen
-    conn.sendall(f"~Position: ({x}, {y}) - Use WASD and enter to move and q to quit\r\n".encode()) # display position
-    
-    # grid with player represented as 0 and empty spaces as 1
     for i in range(movey):
         conn.sendall(f"~{str(int(rows[i]))}\r\n".encode())
+
 
 def cmd_metar(argument):
     if not argument:
@@ -249,6 +297,7 @@ def cmd_metar(argument):
         else:
             return f"~METAR for {argument}: {result.stdout}\r\n".encode()
 
+
 def handle_client(conn, addr):
     clients.append(addr)
     conn.sendall(b"~Welcome to Ishir's Telnet Server!\r\n")
@@ -256,20 +305,26 @@ def handle_client(conn, addr):
     conn.sendall(b"~Login to have your data saved for the next time you connect.\r\n")
 
     buf = ""
-    userdata[addr[1]] = {"addnum": 0, "notes": [], "username": "", "save": False, "messages": [], "move": {"move": False, "x": 0, "y": 0}} # initialize userdata for this client
-
-
+    userdata[addr[1]] = {
+        "addnum": 0,
+        "notes": [],
+        "username": "",
+        "save": False,
+        "messages": [],
+        "move": {"move": False, "x": 0, "y": 0},
+    }
 
     try:
         while True:
-            ch = conn.recv(1).decode(errors="ignore")
-            if not ch:
+            ch = recv_telnet_char(conn)
+            if ch is None:
                 break
+            if not ch:
+                continue
 
             if ch in "\r\n":
                 msg = buf.strip()
                 buf = ""
-
 
                 parts = msg.split()
                 command = parts[0] if parts else ""
@@ -322,7 +377,7 @@ def handle_client(conn, addr):
                         elif command == "notes":
                             resp = cmd_notes(addr, argument)
                         elif command == "move":
-                            userdata[addr[1]]["move"]["move"] = True  
+                            userdata[addr[1]]["move"]["move"] = True
                         elif command == "metar":
                             resp = cmd_metar(argument)
                         elif command:
@@ -339,7 +394,7 @@ def handle_client(conn, addr):
                             userdata[addr[1]]["move"]["y"] += 1
                         elif msg == "q":
                             userdata[addr[1]]["move"]["move"] = False
-                            conn.sendall(b"\x1b[2J\x1b[H") # clear screen
+                            conn.sendall(b"\x1b[2J\x1b[H")
                             conn.sendall(b"~Exited move mode\r\n")
                         if msg != "q":
                             cmd_move(conn, addr)
@@ -348,8 +403,6 @@ def handle_client(conn, addr):
                     saveddata[userdata[addr[1]]['username']] = userdata[addr[1]]
                     with open(jsonpath, "w") as f:
                         json.dump(saveddata, f)
-
-
 
                 if resp:
                     conn.sendall(resp)
@@ -368,15 +421,17 @@ def handle_client(conn, addr):
     except Exception as e:
         print(f"~Error {addr}: {e}")
     finally:
-        clients.remove(addr)
-        if userdata[addr[1]].get('save') == True: # save data
-            saveddata[userdata[addr[1]]['username']] = userdata[addr[1]]
-        del userdata[addr[1]]
-        with open(jsonpath, "w") as f: #save data to json
-            json.dump(saveddata, f)
+        if addr in clients:
+            clients.remove(addr)
+        user = userdata.pop(addr[1], None)
+        if user and user.get('save') == True:
+            saveddata[user['username']] = user
+            with open(jsonpath, "w") as f:
+                json.dump(saveddata, f)
 
         conn.close()
         print(f"~Disconnected: {addr}")
+
 
 def main():
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
@@ -387,6 +442,7 @@ def main():
         while True:
             conn, addr = server.accept()
             threading.Thread(target=handle_client, args=(conn, addr), daemon=True).start()
+
 
 if __name__ == "__main__":
     main()
