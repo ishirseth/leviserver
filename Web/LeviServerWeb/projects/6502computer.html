@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>6502 Computer</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+<div id="navbar"></div>
+<script src="/js/nav.js"></script>
+
+
+<section>
+<h2>6502 Computer</h2>
+
+<div class="project-div">
+  <img src="../images/6502Computer.jpeg" alt="6502 Computer" class="project-img project-img--left project-img">
+  <div>
+  <p>This is a 6502 computer I built on a breadboard following a schematic from <a href="https://eater.net/6502/" target="_blank">Ben Eater</a>.
+  It uses the 8-bit 6502 processor chip (specifically I used the W65C02S), which was very popular in the 1980s and
+  used in many devices such as the Apple II, Commodore 64, and the NES.
+  </p>
+  </div>
+  </div>
+
+<div class="project-div project-div--right">
+  <img src="../images/6502ComputerWozmon.png" alt="6502 Computer running Wozmon" class="project-img project-img--right project-img">
+  <div>
+  <p>This is the 6502 computer running Wozmon (written by Steve Wozniak), which is a simple monitor program for reading and writing memory and running programs over the serial connection.
+    The image shows the serial terminal I used to communicate with the computer at a baud rate of 19200, where I first read the bytes at addresses FFFC and FFFD, which are the reset vector for the 6502 processor.
+    The bytes read are 00 and FF, which means the computer will start at address FF00 when reset, where Wozmon is located on the ROM.
+    Then, I read the bytes from 8000 to 80FF, which shows a hex dump of some of the program I wrote (assembled from 6502 assembly) used for printing text to the LCD display and then moving a character using the four buttons.
+    Finally, I ran 8000R, which tells Wozmon to start executing the program I wrote at address 8000, printing "Hello, Levi!" to the LCD display successfully (see first image).
+  </p>
+  </div>
+  </div>
+
+<div class="project-div">
+  <img src="../images/6502ComputerSchematic.png" alt="6502 Computer Schematic" class="project-img project-img--left project-img">
+  <div>
+  <p>This is the schematic I followed for the 6502 computer (credit to Ben Eater).
+  The 6502 processor communicates with the rest of the system with an 8-bit data bus and a 16-bit address bus and runs on a 1MHz clock.
+  The 74HC00 quad NAND gate chip is just used to assign the correct memory address ranges to the chips in the system by enabling and disabling the chips.
+  Since it needs other chips to do anything useful, it uses the 28C256 as its EEPROM, which stores the program instructions with 32KB of storage.
+  It also uses a 62256 SRAM chip acting as the computer's main volatile read/write memory for storing variables and program data like return addresses when calling subroutines and also holds the stack.
+  The 6522 chip acts as the I/O controller for the computer and is used to communicate with the input buttons and output LCD display.
+  Finally, for serial communication, it uses a 6551 ACIA chip running at 1.8432 MHz and then a MAX232 level shifter to convert the 5V signals of the computer to the appropriate levels used for RS232 serial communication (roughly -7V to +7V) and vice versa.
+  This lets me connect the computer to my PC and use a serial program to send and receive data from the computer.
+  Additionally, I added a buzzer connected to the 6522 chip on pin PB7, which can be used to make sounds.
+  </p>
+  </div>
+  </div>
+
+</section>
+</body>
+</html>
